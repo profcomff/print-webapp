@@ -6,6 +6,7 @@ import { uploadFile, printQr, errorMessage } from "../src/api/printer.ts";
 test("upload reserves PIN then sends multipart PDF with progress; QR sends unique file pins", async () => {
   const calls: { url: string; data: unknown }[] = [];
   axios.defaults.adapter = async (config) => {
+    assert.equal(config.headers.Authorization, "test-session");
     calls.push({ url: config.url || "", data: config.data });
     return {
       data: config.url?.endsWith("/qr") ? { status: "ok" } : { pin: "AB12" },
@@ -27,6 +28,7 @@ test("upload reserves PIN then sends multipart PDF with progress; QR sends uniqu
         twoSided: false,
       },
       () => {},
+      "test-session",
     ),
     "AB12",
   );
@@ -40,7 +42,7 @@ test("upload reserves PIN then sends multipart PDF with progress; QR sends uniqu
   });
   assert.match(calls[1].url, /\/file\/AB12$/);
   assert.equal((calls[1].data as FormData).get("file"), file);
-  await printQr("token", ["AB12", "AB12"]);
+  await printQr("token", ["AB12", "AB12"], "test-session");
   assert.deepEqual(JSON.parse(calls[2].data as string), {
     qr_token: "token",
     files: ["AB12"],
@@ -75,6 +77,7 @@ test("failed reservation does not upload and failed QR is not treated as success
         twoSided: false,
       },
       () => {},
+      "test-session",
     ),
   );
   assert.equal(calls, 1);
@@ -85,9 +88,9 @@ test("failed reservation does not upload and failed QR is not treated as success
     headers: {},
     config,
   });
-  await assert.rejects(printQr("bad", ["AB12"]), /QR/);
+  await assert.rejects(printQr("bad", ["AB12"], "test-session"), /QR/);
   calls = 0;
-  await assert.rejects(printQr("token", []));
+  await assert.rejects(printQr("token", [], "test-session"));
 });
 test("network and server validation errors have actionable messages", () => {
   assert.match(errorMessage(new Error("network")), /соединени/);

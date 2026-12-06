@@ -10,9 +10,16 @@ export interface PrintRequest {
 }
 const base = () => process.env.VUE_APP_API_PRINTER;
 
+export function printAuthorization(): string {
+  const token = new URLSearchParams(window.location.search).get("token");
+  if (!token) throw new Error("Для печати войдите в «Твой ФФ» и откройте принтер.");
+  return token;
+}
+
 export async function uploadFile(
   input: PrintRequest,
   progress: (percent: number) => void,
+  authorization: string,
 ): Promise<string> {
   const { data } = await axios.post<{ pin: string }>(
     `${base()}/file`,
@@ -27,13 +34,14 @@ export async function uploadFile(
         two_sided: input.twoSided,
       },
     },
-    { timeout: 30_000 },
+    { headers: { Authorization: authorization }, timeout: 30_000 },
   );
   if (!data.pin || !/^[a-z0-9]+$/i.test(data.pin))
     throw new Error("Invalid PIN response");
   const body = new FormData();
   body.append("file", input.file);
   await axios.post(`${base()}/file/${data.pin}`, body, {
+    headers: { Authorization: authorization },
     timeout: 120_000,
     onUploadProgress: (event: AxiosProgressEvent) => {
       if (event.total)
@@ -44,7 +52,7 @@ export async function uploadFile(
   return data.pin;
 }
 
-export async function printQr(token: string, pins: string[]): Promise<void> {
+export async function printQr(token: string, pins: string[], authorization: string): Promise<void> {
   const files = [...new Set(pins)];
   if (
     !token.trim() ||
@@ -56,7 +64,7 @@ export async function printQr(token: string, pins: string[]): Promise<void> {
   const { data } = await axios.post<{ status?: string; detail?: string }>(
     `${base()}/qr`,
     { qr_token: token, files },
-    { timeout: 30_000 },
+    { headers: { Authorization: authorization }, timeout: 30_000 },
   );
   if (data?.status !== "ok")
     throw new Error(
@@ -69,6 +77,8 @@ export async function printQr(token: string, pins: string[]): Promise<void> {
 export function errorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
     const status = error.response?.status;
+    if (status === 429) return "Слишком много запросов. Подождите минуту и попробуйте снова.";
+    if (status === 401) return "Откройте принтер заново в «Твой ФФ».";
     if (status === 403) return "Проверьте фамилию и номер профсоюзного билета.";
     if (status === 404)
       return "Код не найден или срок хранения файла истёк. Загрузите файл заново.";

@@ -8,6 +8,7 @@ function analyticsUrl(value: string): string {
   try {
     const url = new URL(value);
     url.searchParams.delete("token");
+    url.hash = "";
     return url.toString();
   } catch {
     return "";
