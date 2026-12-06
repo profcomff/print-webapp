@@ -263,13 +263,14 @@ test("one mobile QR scan queues one job and closes the camera", async ({
     await gate;
     await route.fulfill({ json: { status: "ok" } });
   });
-  await page.goto("/qr#AB12CD~test-grant");
+  const jobUrl = "/qr#AB12CD~test-grant?tgWebAppVersion=8.0&tgWebAppPlatform=android";
+  await page.goto(jobUrl);
   const request = page.waitForRequest("**/print/qr");
   await page.getByRole("button", { name: "Включить камеру" }).click();
   await request;
   await page.getByRole("link", { name: "История", exact: true }).click();
   try {
-    await expect(page).toHaveURL("http://127.0.0.1:9004/qr#AB12CD");
+    await expect(page).toHaveURL(jobUrl);
   } finally {
     release();
   }
@@ -397,7 +398,7 @@ test("navigation cannot discard an in-flight upload or start a second submission
     );
   await page.getByRole("link", { name: "История", exact: true }).click();
   try {
-    await expect(page).toHaveURL("http://127.0.0.1:9004/");
+    await expect(page).toHaveURL("/?token=test-session");
   } finally {
     release();
   }

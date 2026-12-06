@@ -26,7 +26,9 @@ const QrcodeStream = defineAsyncComponent(async () => {
 });
 const route = useRoute();
 const mobile = isMobile();
-const pins = computed(() => parsePins(route.hash.split("~")[0]));
+// Telegram may append its launch parameters after the job in the fragment.
+const jobLink = computed(() => route.hash.split(/[?&]/, 1)[0].split("~"));
+const pins = computed(() => parsePins(jobLink.value[0]));
 const state = ref<"idle" | "camera" | "pending" | "success" | "error">("idle");
 onBeforeRouteLeave(() => state.value !== "pending");
 onBeforeRouteUpdate(() => state.value !== "pending");
@@ -84,7 +86,7 @@ async function detect(codes: { rawValue: string }[]) {
   const files = [...pins.value];
   state.value = "pending"; // Set synchronously before the request; repeated frames cannot print twice.
   try {
-    const grant = route.hash.split("~")[1];
+    const grant = jobLink.value[1];
     await printQr(token, files, grant ? `PrintJob ${grant}` : printAuthorization());
     if (!active.value) return;
     state.value = "success";
