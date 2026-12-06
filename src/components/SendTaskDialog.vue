@@ -5,7 +5,7 @@ import { profileSession, loadPrintProfile } from "@/api/profile";
 import AppIcon from "./AppIcon.vue";
 import { readStorage, writeStorage } from "@/utils/history";
 import { validateFile, validatePages } from "@/utils/printing";
-import { uploadFile, errorMessage } from "@/api/printer";
+import { uploadFile, errorMessage, printAuthorization } from "@/api/printer";
 import { log_print } from "@/utils/marketing";
 const emit = defineEmits<{ uploaded: [pin: string, filename: string] }>();
 const session = profileSession(window.location.search);
@@ -100,10 +100,11 @@ async function send() {
       (percent) => {
         progress.value = percent;
       },
+      printAuthorization(),
     );
     emit("uploaded", pin, file.value.name);
   } catch (cause) {
-    error.value = errorMessage(cause);
+    error.value = cause instanceof Error && !("isAxiosError" in cause) ? cause.message : errorMessage(cause);
     log_print("FAIL");
   } finally {
     busy.value = false;

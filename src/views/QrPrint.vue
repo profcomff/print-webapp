@@ -11,7 +11,7 @@ import { useRoute, onBeforeRouteLeave, onBeforeRouteUpdate } from "vue-router";
 import AppIcon from "@/components/AppIcon.vue";
 import { isMobile } from "@/utils/mobile";
 import { parsePins } from "@/utils/printing";
-import { printQr, errorMessage } from "@/api/printer";
+import { printQr, errorMessage, printAuthorization } from "@/api/printer";
 import { log_open_qr, log_print_qr, log_error_qr } from "@/utils/marketing";
 const QrcodeStream = defineAsyncComponent(async () => {
   const [scanner, wasm] = await Promise.all([
@@ -26,7 +26,7 @@ const QrcodeStream = defineAsyncComponent(async () => {
 });
 const route = useRoute();
 const mobile = isMobile();
-const pins = computed(() => parsePins(route.hash));
+const pins = computed(() => parsePins(route.hash.split("~")[0]));
 const state = ref<"idle" | "camera" | "pending" | "success" | "error">("idle");
 onBeforeRouteLeave(() => state.value !== "pending");
 onBeforeRouteUpdate(() => state.value !== "pending");
@@ -84,7 +84,8 @@ async function detect(codes: { rawValue: string }[]) {
   const files = [...pins.value];
   state.value = "pending"; // Set synchronously before the request; repeated frames cannot print twice.
   try {
-    await printQr(token, files);
+    const grant = route.hash.split("~")[1];
+    await printQr(token, files, grant ? `PrintJob ${grant}` : printAuthorization());
     if (!active.value) return;
     state.value = "success";
     log_print_qr(files);

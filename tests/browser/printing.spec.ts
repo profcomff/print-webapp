@@ -14,9 +14,10 @@ test("upload, PIN, old history and embedded context survive navigation", async (
   });
   await page.route("**/print/file/AB12CD", async (route) => {
     uploads++;
+    expect(route.request().headers().authorization).toBe("test-session");
     await route.fulfill({ json: { pin: "AB12CD" } });
   });
-  await page.goto("/?embeded=true&user_id=42&scopes=example");
+  await page.goto("/?token=test-session&embeded=true&user_id=42&scopes=example");
   await expect(page.getByRole("banner")).toHaveCount(0);
   await page.getByLabel("Фамилия", { exact: true }).fill("Иванов");
   await page
@@ -56,7 +57,7 @@ for (const twoSided of [true, false]) {
     await page.route("**/print/file/AB12CD", (route) =>
       route.fulfill({ json: { pin: "AB12CD" } }),
     );
-    await page.goto("/");
+    await page.goto("/?token=test-session");
     await page.getByLabel("Фамилия", { exact: true }).fill("Иванов");
     await page
       .getByLabel("Номер профсоюзного билета", { exact: true })
@@ -97,7 +98,7 @@ test("upload failure preserves input and corrupt history remains usable", async 
   await page.route("**/print/file", (route) =>
     route.fulfill({ status: 403, json: { detail: "User error" } }),
   );
-  await page.goto("/");
+  await page.goto("/?token=test-session");
   await page.getByLabel("Фамилия", { exact: true }).fill("Иванов");
   await page
     .getByLabel("Номер профсоюзного билета", { exact: true })
@@ -150,7 +151,7 @@ test("camera is opt in and desktop QR stays gated", async ({
   expect(cameraCalls).toBe(0);
 });
 
-test("profile fills automatically and sends token only to userdata", async ({
+test("profile fills automatically and uses the delegated session for userdata", async ({
   page,
 }) => {
   await page.route("**/userdata/user/42", async (route) => {
@@ -254,6 +255,7 @@ test("one mobile QR scan queues one job and closes the camera", async ({
   }, qrImage);
   await page.route("**/print/qr", async (route) => {
     jobs++;
+    expect(route.request().headers().authorization).toBe("PrintJob test-grant");
     expect(route.request().postDataJSON()).toEqual({
       qr_token: "terminal-token",
       files: ["AB12CD"],
@@ -261,7 +263,7 @@ test("one mobile QR scan queues one job and closes the camera", async ({
     await gate;
     await route.fulfill({ json: { status: "ok" } });
   });
-  await page.goto("/qr#AB12CD");
+  await page.goto("/qr#AB12CD~test-grant");
   const request = page.waitForRequest("**/print/qr");
   await page.getByRole("button", { name: "Включить камеру" }).click();
   await request;
@@ -371,7 +373,7 @@ test("navigation cannot discard an in-flight upload or start a second submission
     await gate;
     await route.fulfill({ json: { pin: "AB12CD" } });
   });
-  await page.goto("/");
+  await page.goto("/?token=test-session");
   await page.getByLabel("Фамилия", { exact: true }).fill("Иванов");
   await page
     .getByLabel("Номер профсоюзного билета", { exact: true })
